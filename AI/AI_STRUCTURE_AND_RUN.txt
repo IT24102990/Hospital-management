@@ -1,0 +1,148 @@
+AI Forecasting Structure and Run Guide
+
+1. What This AI Module Does
+- The AI feature forecasts item demand for the Future Budget feature.
+- It uses approved request history from Supabase as live runtime input.
+- It uses the trained XGBoost model for prediction.
+- It does not retrain the model when a user clicks Generate Budget.
+- It forecasts the next 2 months from the current date.
+
+2. Main Files
+- AI/refresh_model.py
+  - Offline training script.
+  - Reads approved_requests from Supabase.
+  - Builds the training dataset.
+  - Trains XGBoost.
+  - Saves xgboost_model.pkl, final_preprocessed_data.csv, and model_metadata.json.
+- AI/predict_future_budget.py
+  - Runtime prediction script.
+  - Reads JSON payload from Node.js through stdin.
+  - Loads the trained model and metadata.
+  - Predicts demand for the next 2 months.
+- AI/final_preprocessed_data.csv
+  - Training dataset created by the refresh script.
+- AI/xgboost_model.pkl
+  - Saved trained model.
+- AI/model_metadata.json
+  - Stored label mappings and feature order used during training.
+- Backend/services/futureBudgetForecastService.js
+  - Node.js bridge that runs the Python prediction script.
+- Backend/controllers/budgetController.js
+  - Main Future Budget flow.
+  - Fetches live approved_requests data from Supabase.
+  - Sends items and usage history to the AI predictor.
+  - Saves the generated budget rows.
+
+3. How The AI Works
+3.1 Training Flow
+- The training flow runs only when the model refresh script is executed.
+- refresh_model.py fetches approved_requests from Supabase.
+- The script groups request history by item and month.
+- It creates the preprocessed training dataset.
+- It trains the XGBoost model.
+- It writes the output files into the AI folder.
+
+3.1.1 Offline Training Refresh Details
+- This is an offline job, not a runtime request path.
+- It is used when you want to rebuild the model from the latest approved request history.
+- The script reads live data from Supabase in chunks of 1000 rows.
+- It filters approved requests and normalizes item_name, type, department, quantity, and approved_date.
+- It groups the data by item and month to build monthly demand history.
+- It calculates feature columns such as month, quarter, lag values, rolling averages, request_count, dept_count, and wet_season.
+- It trains an XGBoostRegressor on the generated training frame.
+- It saves three artifacts:
+  - xgboost_model.pkl
+  - final_preprocessed_data.csv
+  - model_metadata.json
+- The metadata file stores label mappings and the exact feature order used by prediction.
+- The runtime prediction script uses those saved files and does not retrain the model.
+- If you refresh the model again later, the old artifacts are overwritten with the new ones.
+
+3.2 Runtime Prediction Flow
+- When the user clicks Generate Budget in the frontend, the backend calls the AI forecast service.
+- The backend fetches live approved_requests rows from Supabase.
+- The backend also fetches current stock and quotation data.
+- Node.js sends a JSON payload to predict_future_budget.py.
+- The Python script loads the saved model and metadata.
+- The script builds forecast features from the live approved requests history.
+- The script predicts the next 2 months from the current date.
+- The backend compares predicted quantity with current stock.
+- The backend saves the future_budget rows.
+
+4. Data Flow
+- Supabase approved_requests table
+  -> live demand history for prediction and training refresh
+- AI/refresh_model.py
+  -> creates final_preprocessed_data.csv and xgboost_model.pkl
+- Backend/services/futureBudgetForecastService.js
+  -> sends runtime payload to Python
+- AI/predict_future_budget.py
+  -> returns prediction JSON
+- Backend/controllers/budgetController.js
+  -> stores the final future budget result
+
+5. Important Runtime Behavior
+- The model is not retrained during normal budget generation.
+- The forecast horizon is 2 months.
+- The prediction anchor uses the current date, not the last month in history.
+- Approved requests are fetched in pages of 1000 rows.
+- Duplicate item forecast rows are merged into one row in the report UI.
+- The Month column is removed from the main Future Budget table.
+
+6. How To Run
+6.1 Requirements
+- Node.js installed for the backend.
+- Python installed for the AI scripts.
+- Supabase project with the required tables and data.
+- Python packages installed in the active environment.
+
+6.2 Backend Environment Variables
+Set these values in the backend environment file:
+- SUPABASE_URL
+- SUPABASE_ANON_KEY or SUPABASE_SERVICE_ROLE_KEY
+- JWT_SECRET
+- FUTURE_BUDGET_PYTHON optional if you want to force a specific Python executable
+- PYTHON_EXECUTABLE optional
+- PYTHON optional
+
+6.3 Install Dependencies
+- Backend
+  - cd Backend
+  - npm install
+- Frontend
+  - cd Frontend
+  - npm install
+- Python AI environment
+  - Activate the project Python environment
+  - Install the packages used by the AI scripts:
+    - pandas
+    - numpy
+    - scikit-learn
+    - xgboost
+
+6.4 Run The Backend And Frontend
+- Start the backend server from the Backend folder.
+- Start the frontend dev server from the Frontend folder.
+
+6.5 Refresh The AI Model Manually
+- Run the backend refresh endpoint if you want to rebuild the model from live data.
+- Endpoint:
+  - POST /api/ai/refresh-model
+- This is the normal way to regenerate the AI artifacts without opening notebooks.
+
+6.6 Generate A Future Budget
+- Open the Future Budget page in the frontend.
+- Click Generate Budget.
+- The backend will fetch live approved requests, call the Python predictor, and store the results.
+
+7. Files To Edit If Behavior Changes
+- Change offline training behavior in AI/refresh_model.py
+- Change runtime prediction behavior in AI/predict_future_budget.py
+- Change Node to Python bridge logic in Backend/services/futureBudgetForecastService.js
+- Change budget save and display logic in Backend/controllers/budgetController.js and Frontend/src/pages/FutureBudgetReport.jsx
+
+8. Notes
+- Do not run Jupyter notebooks at runtime.
+- Use the CSV and model files as artifacts only.
+- If you refresh the model, the old model files are overwritten.
+- If approved_requests grows, the backend and training script already page through 1000-row chunks.

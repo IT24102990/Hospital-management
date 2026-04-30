@@ -1,0 +1,30 @@
+/* Intentionally left minimal. Global layout and theme styles are in index.css. */
+
+.barcode-print-sheet {
+	position: fixed;
+	left: -10000px;
+	top: 0;
+	width: 420px;
+	pointer-events: none;
+}
+
+@media print {
+	body * {
+		visibility: hidden !important;
+	}
+
+	.barcode-print-sheet,
+	.barcode-print-sheet * {
+		visibility: visible !important;
+	}
+
+	.barcode-print-sheet {
+		position: absolute;
+		inset: 0;
+		left: 0;
+		top: 0;
+		width: 100%;
+		padding: 24px;
+		background: #ffffff;
+	}
+}

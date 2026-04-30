@@ -1,0 +1,10 @@
+﻿
+C:\Users\U S E R\Desktop\AI Proj\test\Frontend\src\pages\ItemManagement.jsx
+   53:12  error    'loading' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u                                                                              no-unused-vars
+   66:12  error    'usageEntriesLoading' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u                                                                  no-unused-vars
+   67:12  error    'usageEntries' is assigned a value but never used. Allowed unused vars must match /^[A-Z_]/u                                                                         no-unused-vars
+   86:8   warning  React Hook useEffect has missing dependencies: 'fetchItems', 'fetchMyPermissions', and 'fetchReceivedPurchases'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+  108:8   warning  React Hook useEffect has a missing dependency: 'useCustomCategory'. Either include it or remove the dependency array                                                 react-hooks/exhaustive-deps
+
+Γ£û 5 problems (3 errors, 2 warnings)
+
